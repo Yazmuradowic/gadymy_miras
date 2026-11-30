@@ -1,0 +1,8 @@
+<%# Bir gezeklik habar: include('adminpartials/flash', { msg: { type: 'success' | 'error', text } }) %>
+<% if (typeof msg !== 'undefined' && msg) { %>
+    <% const isError = msg.type === 'error'; %>
+    <div class="<%= isError ? 'login-error' : 'admin-success' %>" role="<%= isError ? 'alert' : 'status' %>">
+        <i class="fas <%= isError ? 'fa-exclamation-circle' : 'fa-check-circle' %>"></i>
+        <%= msg.text %>
+    </div>
+<% } %>

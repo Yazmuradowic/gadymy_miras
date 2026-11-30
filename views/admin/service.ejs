@@ -1,0 +1,35 @@
+<%- include('adminpartials/header'); -%>
+<%# Dolandyryşy entek goşulmadyk hyzmatyň sahypasy (index.js-däki SERVICES: ready: false) %>
+<% const servicesBase = '/gadymymiras/admin/services'; %>
+            <header class="admin-header">
+                <div>
+                    <p class="svc-breadcrumb">
+                        <a href="<%= servicesBase %>">Hyzmatlar</a>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        <span><%= service.title %></span>
+                    </p>
+                    <h1><i class="fas <%= service.icon %> svc-title-icon"></i> <%= service.title %></h1>
+                    <p><%= service.summary %></p>
+                </div>
+                <div class="admin-header-actions">
+                    <a href="<%= servicesBase %>" class="btn-outline">
+                        <i class="fas fa-arrow-left"></i>
+                        Ähli hyzmatlar
+                    </a>
+                </div>
+            </header>
+    <main class="admin-content">
+        <section class="admin-section svc-pending">
+            <div class="svc-pending-icon" aria-hidden="true"><i class="fas fa-tools"></i></div>
+            <h2>Bu hyzmatyň dolandyryşy entek goşulmady</h2>
+            <p>Hyzmat saýtyň «Services» bölüminde öňküsi ýaly görünýär. Admin panelden dolandyryş
+                (sazlamalar, sanawlar, suratlar) bu hyzmat işledilende şu sahypa goşular.</p>
+            <div class="svc-actions svc-pending-actions">
+                <a href="<%= servicesBase %>" class="svc-btn"><i class="fas fa-th-large"></i> Ähli hyzmatlar</a>
+                <a href="/#services" class="svc-btn" target="_blank" rel="noopener">
+                    <i class="fas fa-external-link-alt"></i> Saýtda görmek
+                </a>
+            </div>
+        </section>
+    </main>
+<%- include('adminpartials/footer'); -%>

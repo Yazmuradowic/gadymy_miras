@@ -320,17 +320,19 @@ const galleryStorage = multer.diskStorage({
   }
 });
 
+function imageOnlyFileFilter(req, file, cb) {
+  if (!file.mimetype || !file.mimetype.startsWith('image/')) {
+    return cb(invalidFileType(`Diňe surat faýly kabul edilýär («${file.originalname}» surat däl).`));
+  }
+  cb(null, true);
+}
+
 const galleryUpload = multer({
   storage: galleryStorage,
   // utf8: türkmen harply faýl atlary (ň, ý, ä...) ýalňyşlyk habarlarynda dogry görünsin
   defParamCharset: 'utf8',
   limits: { fileSize: GALLERY_MAX_FILE_MB * 1024 * 1024, files: GALLERY_MAX_FILES },
-  fileFilter: (req, file, cb) => {
-    if (!file.mimetype || !file.mimetype.startsWith('image/')) {
-      return cb(invalidFileType(`Diňe surat faýly kabul edilýär («${file.originalname}» surat däl).`));
-    }
-    cb(null, true);
-  }
+  fileFilter: imageOnlyFileFilter
 });
 
 // Видео үчүн upload конфигурациясы (poster -> public/image/videoimage, video -> public/video)
@@ -400,6 +402,22 @@ const tourUpload = multer({
   }
 });
 
+// Hotel Booking: otel suratlary (public/image/hotels) – galereýa bilen deň çäkler
+const hotelPhotoDir = path.join(__dirname, 'public', 'image', 'hotels');
+if (!fs.existsSync(hotelPhotoDir)) {
+  fs.mkdirSync(hotelPhotoDir, { recursive: true });
+}
+
+const hotelPhotoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, hotelPhotoDir),
+    filename: (req, file, cb) => cb(null, uniqueUploadName('hotel', file.originalname))
+  }),
+  defParamCharset: 'utf8',
+  limits: { fileSize: GALLERY_MAX_FILE_MB * 1024 * 1024, files: GALLERY_MAX_FILES },
+  fileFilter: imageOnlyFileFilter
+});
+
 // Маршруты
 app.get('/', (req, res) => {
   // Получаем туры
@@ -417,7 +435,15 @@ app.get('/', (req, res) => {
         return;
       }
       //  console.log('Данные получены1: ', feedbackResults);
-      res.render('index', { tours: toursResults, feedback: feedbackResults });
+      // Hotel Booking penjiresi üçin şäherler/oteller. Okalmasa-da sahypa açylýar (penjire boş görünýär).
+      loadHotelCatalog((hErr, catalog) => {
+        if (hErr) console.error('Hotel catalog query error:', hErr);
+        res.render('index', {
+          tours: toursResults,
+          feedback: feedbackResults,
+          hotelCatalogJson: buildHotelCatalogJson(hErr ? [] : catalog)
+        });
+      });
     });
   });
 });
@@ -582,6 +608,8 @@ app.post('/api/contact', verifyCsrf, contactRateLimiter, async (req, res) => {
 app.use('/gadymymiras/admin', (req, res, next) => {
   // default baha
   res.locals.unreadMessages = 0;
+  // Gapdal menýuda häzirki bölümi bellemek üçin
+  res.locals.adminPath = req.originalUrl.split('?')[0];
 
   db.query('SELECT COUNT(*) AS unread FROM messages WHERE is_read = 0', (err, rows) => {
     if (err) {
@@ -1443,6 +1471,527 @@ app.post('/gadymymiras/admin/tours/:id/delete', verifyCsrf, (req, res) => {
   });
 });
 
+// ---------- Hyzmatlar → Hotel Booking: şäherler, oteller we otel suratlary ----------
+// Saýtdaky "Services → Hotel Booking → Book now" penjiresi şu maglumatlary görkezýär.
+// Tablisalar db.js-de döredilýär: hotel_cities -> hotels -> hotel_photos (ON DELETE CASCADE).
+
+const ADMIN_SERVICES_URL = '/gadymymiras/admin/services';
+const HOTEL_BOOKING_URL = `${ADMIN_SERVICES_URL}/hotel-booking`;
+const HOTEL_LIMITS = { cityName: 100, hotelName: 150, hotelNote: 255 };
+
+// Saýtdaky "Services" bölüminiň hyzmatlary – views/index.ejs-däki kartoçkalar bilen şol bir tertipde.
+// Admin paneldäki "Hyzmatlar" sahypasy we gapdal menýu şu sanawy görkezýär.
+// ready: true – hyzmatyň admin panelde dolandyryş sahypasy bar. Beýlekileriň sahypasy açylýar,
+// ýöne dolandyryşy entek ýok: hyzmat işledilende onuň routlary goşulýar we şu ýerde ready: true edilýär.
+const SERVICES = [
+  {
+    slug: 'hotel-booking', title: 'Hotel Booking', icon: 'fa-hotel', ready: true,
+    summary: 'Saýtdaky «Book now» penjiresi: şäherler, oteller we otel suratlary.'
+  },
+  {
+    slug: 'transportation', title: 'Transportation Services', icon: 'fa-bus', ready: false,
+    summary: 'Şäherara we şäher içi transport: taksi, awtobus we mikroawtobus hyzmatlary.'
+  },
+  {
+    slug: 'guide', title: 'Guide Services', icon: 'fa-user-tie', ready: false,
+    summary: 'Ýerli gidler bilen syýahatlar, taryhy ýerler we medeniýet barada maglumat.'
+  },
+  {
+    slug: 'visa-support', title: 'LOI & Visa Support', icon: 'fa-passport', ready: false,
+    summary: 'Türkmenistana giriş üçin çakylyk haty (LOI) we wiza goldawy.'
+  },
+  {
+    slug: 'group-tours', title: 'Group Tour Support', icon: 'fa-users', ready: false,
+    summary: 'Topar syýahatlary üçin doly goldaw: meýilnama, ýaşaýyş, transport we gidler.'
+  },
+  {
+    slug: 'transit', title: 'Transit Support', icon: 'fa-route', ready: false,
+    summary: 'Tranzit wizalary, serhet geçişleri we Türkmenistanyň üsti bilen syýahat.'
+  }
+];
+
+function hotelBookingUrl(cityId) {
+  return cityId ? `${HOTEL_BOOKING_URL}#city-${cityId}` : HOTEL_BOOKING_URL;
+}
+
+function hotelPhotosUrl(hotelId) {
+  return `${HOTEL_BOOKING_URL}/hotels/${hotelId}/photos`;
+}
+
+// URL ýa-da forma parametri -> položitel bitin san (ýa-da null)
+function toId(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// Redirect-den soň bir gezek görkezilýän habar. cityId berilse, habar şol şäheriň bölüminde görünýär.
+function setFlash(req, type, text, cityId = null) {
+  req.session.flash = { type, text, cityId };
+}
+
+function takeFlash(req) {
+  const flash = req.session.flash || null;
+  delete req.session.flash;
+  return flash;
+}
+
+const isDuplicateEntry = (err) => !!err && err.code === 'ER_DUP_ENTRY';
+const isMissingParent = (err) => !!err && (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW');
+
+// Bir setirlik tekst: setir geçişleri we artykmaç boşluklar aýrylýar
+function oneLine(value) {
+  return (typeof value === 'string' ? value : '').replace(/\s+/g, ' ').trim();
+}
+
+function readCityForm(body) {
+  const name = oneLine(body.name);
+  if (!name) return { error: 'Şäheriň adyny giriziň.' };
+  if (name.length > HOTEL_LIMITS.cityName) {
+    return { error: `Şäheriň ady ${HOTEL_LIMITS.cityName} harpdan uzyn bolmaly däl.` };
+  }
+  return { name };
+}
+
+function readHotelForm(body) {
+  const cityId = toId(body.city_id);
+  const name = oneLine(body.name);
+  const note = oneLine(body.note);
+  const starsText = oneLine(body.stars);
+  const stars = starsText ? Number(starsText) : null;
+
+  if (!cityId) return { error: 'Şäher saýlaň.' };
+  if (!name) return { error: 'Oteliň adyny giriziň.', cityId };
+  if (name.length > HOTEL_LIMITS.hotelName) {
+    return { error: `Oteliň ady ${HOTEL_LIMITS.hotelName} harpdan uzyn bolmaly däl.`, cityId };
+  }
+  if (note.length > HOTEL_LIMITS.hotelNote) {
+    return { error: `Bellik ${HOTEL_LIMITS.hotelNote} harpdan uzyn bolmaly däl.`, cityId };
+  }
+  if (stars !== null && !(Number.isInteger(stars) && stars >= 1 && stars <= 5)) {
+    return { error: 'Ýyldyz sany 1-den 5-e çenli bolmaly.', cityId };
+  }
+  return { cityId, name, note, stars };
+}
+
+// Şäherler -> oteller -> suratlar (sort_order tertibinde).
+// cb(err, [{ id, name, hotels: [{ id, cityId, name, stars, note, photos: [{ id, url }] }] }])
+function loadHotelCatalog(cb) {
+  db.query('SELECT id, name FROM hotel_cities ORDER BY sort_order, id', (cErr, cityRows) => {
+    if (cErr) return cb(cErr);
+    db.query('SELECT id, city_id, name, stars, note FROM hotels ORDER BY sort_order, id', (hErr, hotelRows) => {
+      if (hErr) return cb(hErr);
+      db.query('SELECT id, hotel_id, photo_url FROM hotel_photos ORDER BY sort_order, id', (pErr, photoRows) => {
+        if (pErr) return cb(pErr);
+        const cities = new Map(cityRows.map((c) => [c.id, { id: c.id, name: c.name, hotels: [] }]));
+        const hotels = new Map();
+        hotelRows.forEach((h) => {
+          const city = cities.get(h.city_id);
+          if (!city) return;
+          const hotel = { id: h.id, cityId: h.city_id, name: h.name, stars: h.stars || null, note: h.note || '', photos: [] };
+          hotels.set(h.id, hotel);
+          city.hotels.push(hotel);
+        });
+        photoRows.forEach((p) => {
+          const hotel = hotels.get(p.hotel_id);
+          if (hotel) hotel.photos.push({ id: p.id, url: p.photo_url });
+        });
+        cb(null, [...cities.values()]);
+      });
+    });
+  });
+}
+
+// Saýtdaky penjire üçin JSON (diňe görkezilýän meýdanlar). "<", ">" we "&" kaçlanýar –
+// <script type="application/json"> içinde otel ady "</script>" bolsa-da sahypa döwülmez.
+function buildHotelCatalogJson(catalog) {
+  const data = catalog.map((city) => ({
+    name: city.name,
+    hotels: city.hotels.map((h) => ({
+      name: h.name,
+      stars: h.stars,
+      note: h.note,
+      photos: h.photos.map((p) => p.url)
+    }))
+  }));
+  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+// Bazadan pozulan suratlaryň faýllaryny diskden pozýar (diňe public/image/hotels içindäkiler)
+function removeHotelPhotoFiles(urls) {
+  const files = urls.flatMap((url) => localFilesForUrl(url, [hotelPhotoDir]));
+  return Promise.all(files.map(unlinkQuietly));
+}
+
+// Bir oteliň saýlanan suratlaryny bazadan we diskden pozýar. cb(err, pozulan sany)
+function deleteHotelPhotos(hotelId, photoIds, cb) {
+  if (!photoIds.length) return cb(null, 0);
+  db.query('SELECT id, photo_url FROM hotel_photos WHERE hotel_id = ? AND id IN (?)', [hotelId, photoIds], (selErr, rows) => {
+    if (selErr) return cb(selErr);
+    if (!rows.length) return cb(null, 0);
+    db.query('DELETE FROM hotel_photos WHERE id IN (?)', [rows.map((r) => r.id)], (delErr, result) => {
+      if (delErr) return cb(delErr);
+      removeHotelPhotoFiles(rows.map((r) => r.photo_url)).then(() => cb(null, result.affectedRows || 0));
+    });
+  });
+}
+
+// "Hyzmatlar" bölüminiň ähli sahypalarynda gapdal menýu hyzmatlaryň sanawyny görkezýär
+app.use(ADMIN_SERVICES_URL, (req, res, next) => {
+  res.locals.adminServices = SERVICES;
+  next();
+});
+
+// Hyzmatlar: saýtdaky ähli hyzmatlar – islendik hyzmata girip, ony dolandyryp bolýar
+app.get(ADMIN_SERVICES_URL, requireAdmin, (req, res) => {
+  db.query(
+    'SELECT (SELECT COUNT(*) FROM hotel_cities) AS cities, (SELECT COUNT(*) FROM hotels) AS hotels, ' +
+      '(SELECT COUNT(*) FROM hotel_photos) AS photos',
+    (err, rows) => {
+      // Statistika okalmasa-da sanaw görkezilýär
+      if (err) console.error('Hotel booking stats error:', err);
+      res.render('admin/services', { services: SERVICES, hotelStats: !err && rows && rows[0] ? rows[0] : null });
+    }
+  );
+});
+
+// Hotel Booking: şäherler we olaryň otelleri
+app.get(HOTEL_BOOKING_URL, requireAdmin, (req, res) => {
+  loadHotelCatalog((err, cities) => {
+    if (err) {
+      console.error('Admin hotel catalog error:', err);
+      return res.status(500).send('Hotel Booking maglumatlaryny okap bolmady');
+    }
+    res.render('admin/hotel_booking', { cities, flash: takeFlash(req), limits: HOTEL_LIMITS });
+  });
+});
+
+// Täze şäher (sanawyň soňuna goşulýar)
+app.post(`${HOTEL_BOOKING_URL}/cities`, requireAdmin, verifyCsrf, (req, res) => {
+  const form = readCityForm(req.body);
+  if (form.error) {
+    setFlash(req, 'error', form.error);
+    return res.redirect(hotelBookingUrl());
+  }
+  db.query(
+    'INSERT INTO hotel_cities (name, sort_order) SELECT ?, COALESCE(MAX(sort_order), 0) + 1 FROM hotel_cities',
+    [form.name],
+    (err, result) => {
+      if (isDuplicateEntry(err)) {
+        setFlash(req, 'error', `«${form.name}» atly şäher eýýäm bar.`);
+        return res.redirect(hotelBookingUrl());
+      }
+      if (err) {
+        console.error('Admin city insert error:', err);
+        return res.status(500).send('Şäher goşulanda ýalňyşlyk boldy');
+      }
+      setFlash(req, 'success', `«${form.name}» şäheri goşuldy. Indi oňa otel goşup bilersiňiz.`, result.insertId);
+      res.redirect(hotelBookingUrl(result.insertId));
+    }
+  );
+});
+
+// Şäheriň adyny üýtgetmek
+app.post(`${HOTEL_BOOKING_URL}/cities/:id/update`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  const form = readCityForm(req.body);
+  if (form.error) {
+    setFlash(req, 'error', form.error, id);
+    return res.redirect(hotelBookingUrl(id));
+  }
+  db.query('UPDATE hotel_cities SET name = ? WHERE id = ?', [form.name, id], (err, result) => {
+    if (isDuplicateEntry(err)) {
+      setFlash(req, 'error', `«${form.name}» atly şäher eýýäm bar.`, id);
+      return res.redirect(hotelBookingUrl(id));
+    }
+    if (err) {
+      console.error('Admin city update error:', err);
+      return res.status(500).send('Şäheri üýtgedip bolmady');
+    }
+    if (result.affectedRows) setFlash(req, 'success', 'Şäheriň ady üýtgedildi.', id);
+    res.redirect(hotelBookingUrl(id));
+  });
+});
+
+// Şäheri pozmak: onuň otelleri we suratlary hem pozulýar (bazadan CASCADE, faýllar diskden)
+app.post(`${HOTEL_BOOKING_URL}/cities/:id/delete`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  db.query('SELECT name FROM hotel_cities WHERE id = ?', [id], (selErr, cityRows) => {
+    if (selErr) {
+      console.error('Admin city select error:', selErr);
+      return res.status(500).send('Şäheri pozup bolmady');
+    }
+    if (!cityRows.length) return res.redirect(hotelBookingUrl());
+    db.query(
+      'SELECT p.photo_url FROM hotel_photos p JOIN hotels h ON h.id = p.hotel_id WHERE h.city_id = ?',
+      [id],
+      (pErr, photoRows) => {
+        if (pErr) {
+          console.error('Admin city photos select error:', pErr);
+          return res.status(500).send('Şäheri pozup bolmady');
+        }
+        db.query('DELETE FROM hotel_cities WHERE id = ?', [id], (delErr) => {
+          if (delErr) {
+            console.error('Admin city delete error:', delErr);
+            return res.status(500).send('Şäheri pozup bolmady');
+          }
+          removeHotelPhotoFiles(photoRows.map((p) => p.photo_url)).then(() => {
+            setFlash(req, 'success', `«${cityRows[0].name}» şäheri we onuň otelleri pozuldy.`);
+            res.redirect(hotelBookingUrl());
+          });
+        });
+      }
+    );
+  });
+});
+
+// Täze otel (şäheriň sanawynyň soňuna goşulýar)
+app.post(`${HOTEL_BOOKING_URL}/hotels`, requireAdmin, verifyCsrf, (req, res) => {
+  const form = readHotelForm(req.body);
+  if (form.error) {
+    setFlash(req, 'error', form.error, form.cityId);
+    return res.redirect(hotelBookingUrl(form.cityId));
+  }
+  db.query(
+    'INSERT INTO hotels (city_id, name, stars, note, sort_order) ' +
+      'SELECT ?, ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM hotels WHERE city_id = ?',
+    [form.cityId, form.name, form.stars, form.note, form.cityId],
+    (err) => {
+      if (isDuplicateEntry(err)) {
+        setFlash(req, 'error', `«${form.name}» atly otel bu şäherde eýýäm bar.`, form.cityId);
+        return res.redirect(hotelBookingUrl(form.cityId));
+      }
+      if (isMissingParent(err)) {
+        setFlash(req, 'error', 'Şäher tapylmady (pozulan bolmagy mümkin).');
+        return res.redirect(hotelBookingUrl());
+      }
+      if (err) {
+        console.error('Admin hotel insert error:', err);
+        return res.status(500).send('Otel goşulanda ýalňyşlyk boldy');
+      }
+      setFlash(req, 'success', `«${form.name}» oteli goşuldy.`, form.cityId);
+      res.redirect(hotelBookingUrl(form.cityId));
+    }
+  );
+});
+
+// Oteli üýtgetmek (başga şähere geçirmek hem bolýar)
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/update`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  const form = readHotelForm(req.body);
+  if (form.error) {
+    setFlash(req, 'error', form.error, form.cityId);
+    return res.redirect(hotelBookingUrl(form.cityId));
+  }
+  db.query('SELECT city_id FROM hotels WHERE id = ?', [id], (selErr, rows) => {
+    if (selErr) {
+      console.error('Admin hotel select error:', selErr);
+      return res.status(500).send('Oteli üýtgedip bolmady');
+    }
+    if (!rows.length) {
+      setFlash(req, 'error', 'Otel tapylmady (pozulan bolmagy mümkin).');
+      return res.redirect(hotelBookingUrl());
+    }
+    const oldCityId = rows[0].city_id;
+
+    const save = (sortOrder) => {
+      db.query(
+        'UPDATE hotels SET city_id = ?, name = ?, stars = ?, note = ?, sort_order = COALESCE(?, sort_order) WHERE id = ?',
+        [form.cityId, form.name, form.stars, form.note, sortOrder, id],
+        (err) => {
+          if (isDuplicateEntry(err)) {
+            setFlash(req, 'error', `«${form.name}» atly otel bu şäherde eýýäm bar.`, oldCityId);
+            return res.redirect(hotelBookingUrl(oldCityId));
+          }
+          if (isMissingParent(err)) {
+            setFlash(req, 'error', 'Saýlanan şäher tapylmady (pozulan bolmagy mümkin).', oldCityId);
+            return res.redirect(hotelBookingUrl(oldCityId));
+          }
+          if (err) {
+            console.error('Admin hotel update error:', err);
+            return res.status(500).send('Oteli üýtgedip bolmady');
+          }
+          setFlash(req, 'success', `«${form.name}» oteli üýtgedildi.`, form.cityId);
+          res.redirect(hotelBookingUrl(form.cityId));
+        }
+      );
+    };
+
+    if (oldCityId === form.cityId) return save(null);
+    // Başga şähere geçirilen otel şol şäheriň sanawynyň soňuna düşýär
+    db.query('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM hotels WHERE city_id = ?', [form.cityId], (oErr, oRows) => {
+      if (oErr) {
+        console.error('Admin hotel order select error:', oErr);
+        return res.status(500).send('Oteli üýtgedip bolmady');
+      }
+      save(Number(oRows[0].next) || 1);
+    });
+  });
+});
+
+// Oteli pozmak: suratlary hem pozulýar (bazadan CASCADE, faýllar diskden)
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/delete`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  db.query('SELECT name, city_id FROM hotels WHERE id = ?', [id], (selErr, rows) => {
+    if (selErr) {
+      console.error('Admin hotel select error:', selErr);
+      return res.status(500).send('Oteli pozup bolmady');
+    }
+    if (!rows.length) return res.redirect(hotelBookingUrl());
+    const { name, city_id: cityId } = rows[0];
+    db.query('SELECT photo_url FROM hotel_photos WHERE hotel_id = ?', [id], (pErr, photoRows) => {
+      if (pErr) {
+        console.error('Admin hotel photos select error:', pErr);
+        return res.status(500).send('Oteli pozup bolmady');
+      }
+      db.query('DELETE FROM hotels WHERE id = ?', [id], (delErr) => {
+        if (delErr) {
+          console.error('Admin hotel delete error:', delErr);
+          return res.status(500).send('Oteli pozup bolmady');
+        }
+        removeHotelPhotoFiles(photoRows.map((p) => p.photo_url)).then(() => {
+          setFlash(req, 'success', `«${name}» oteli pozuldy.`, cityId);
+          res.redirect(hotelBookingUrl(cityId));
+        });
+      });
+    });
+  });
+});
+
+// Oteliň suratlary – görmek / dolandyrmak
+app.get(`${HOTEL_BOOKING_URL}/hotels/:id/photos`, requireAdmin, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  db.query(
+    'SELECT h.id, h.name, h.stars, h.city_id, c.name AS city_name FROM hotels h JOIN hotel_cities c ON c.id = h.city_id WHERE h.id = ?',
+    [id],
+    (err, rows) => {
+      if (err) {
+        console.error('Admin hotel select error:', err);
+        return res.status(500).send('Oteli okap bolmady');
+      }
+      if (!rows.length) {
+        setFlash(req, 'error', 'Otel tapylmady (pozulan bolmagy mümkin).');
+        return res.redirect(hotelBookingUrl());
+      }
+      db.query('SELECT id, photo_url FROM hotel_photos WHERE hotel_id = ? ORDER BY sort_order, id', [id], (pErr, photos) => {
+        if (pErr) {
+          console.error('Admin hotel photos error:', pErr);
+          return res.status(500).send('Suratlary okap bolmady');
+        }
+        res.render('admin/hotel_photos', {
+          hotel: rows[0],
+          photos,
+          flash: takeFlash(req),
+          maxFiles: GALLERY_MAX_FILES,
+          maxFileMb: GALLERY_MAX_FILE_MB
+        });
+      });
+    }
+  );
+});
+
+// Oteliň suratlary – täze suratlar (birbada birnäçe faýl, WebP-e öwrülýär, sanawyň soňuna goşulýar)
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/photos`, requireAdmin, hotelPhotoUpload.array('photo_files', GALLERY_MAX_FILES),
+  verifyCsrf, webpUploads('photo_files'), (req, res) => {
+    const wantsJson = wantsJsonResponse(req);
+    const id = toId(req.params.id);
+    const files = req.files || [];
+
+    const fail = (status, msg) => {
+      files.forEach((f) => unlinkQuietly(f.path));
+      if (wantsJson) return res.status(status).json({ ok: false, error: msg });
+      setFlash(req, 'error', msg);
+      return res.redirect(id ? hotelPhotosUrl(id) : hotelBookingUrl());
+    };
+
+    if (!id) return fail(404, 'Otel tapylmady.');
+    if (!files.length) return fail(400, 'Iň bolmanda bir surat faýly saýlamaly.');
+
+    db.query('SELECT COALESCE(MAX(sort_order), 0) AS last FROM hotel_photos WHERE hotel_id = ?', [id], (oErr, oRows) => {
+      if (oErr) {
+        console.error('Admin hotel photo order error:', oErr);
+        return fail(500, 'Suratlar goşulanda ýalňyşlyk boldy');
+      }
+      const last = Number(oRows[0].last) || 0;
+      const values = files.map((f, i) => [id, '/image/hotels/' + f.filename, last + i + 1]);
+      db.query('INSERT INTO hotel_photos (hotel_id, photo_url, sort_order) VALUES ?', [values], (err) => {
+        if (isMissingParent(err)) return fail(404, 'Otel tapylmady (pozulan bolmagy mümkin).');
+        if (err) {
+          console.error('Admin hotel photos insert error:', err);
+          return fail(500, 'Suratlar goşulanda ýalňyşlyk boldy');
+        }
+        setFlash(req, 'success', `${files.length} surat goşuldy.`);
+        const redirect = hotelPhotosUrl(id);
+        if (wantsJson) return res.json({ ok: true, added: files.length, redirect });
+        res.redirect(redirect);
+      });
+    });
+  });
+
+// Esasy surat: saýtda oteliň kiçi suraty bolup görünýär we galereýada birinji açylýar
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/photos/:photoId/cover`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  const photoId = toId(req.params.photoId);
+  if (!id || !photoId) return res.redirect(hotelBookingUrl());
+  db.query('SELECT COALESCE(MIN(sort_order), 0) AS first FROM hotel_photos WHERE hotel_id = ?', [id], (oErr, oRows) => {
+    if (oErr) {
+      console.error('Admin hotel cover order error:', oErr);
+      return res.status(500).send('Esasy suraty üýtgedip bolmady');
+    }
+    db.query(
+      'UPDATE hotel_photos SET sort_order = ? WHERE id = ? AND hotel_id = ?',
+      [Number(oRows[0].first) - 1, photoId, id],
+      (err, result) => {
+        if (err) {
+          console.error('Admin hotel cover update error:', err);
+          return res.status(500).send('Esasy suraty üýtgedip bolmady');
+        }
+        if (result.affectedRows) setFlash(req, 'success', 'Esasy surat üýtgedildi.');
+        res.redirect(hotelPhotosUrl(id));
+      }
+    );
+  });
+});
+
+// Oteliň suratlary – birini pozmak
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/photos/:photoId/delete`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  deleteHotelPhotos(id, parseIdList(req.params.photoId), (err, count) => {
+    if (err) {
+      console.error('Admin hotel photo delete error:', err);
+      return res.status(500).send('Suraty pozup bolmady');
+    }
+    if (count) setFlash(req, 'success', 'Surat pozuldy.');
+    res.redirect(hotelPhotosUrl(id));
+  });
+});
+
+// Oteliň suratlary – saýlananlary birbada pozmak
+app.post(`${HOTEL_BOOKING_URL}/hotels/:id/photos/bulk-delete`, requireAdmin, verifyCsrf, (req, res) => {
+  const id = toId(req.params.id);
+  if (!id) return res.redirect(hotelBookingUrl());
+  deleteHotelPhotos(id, parseIdList(req.body.ids), (err, count) => {
+    if (err) {
+      console.error('Admin hotel photos bulk delete error:', err);
+      return res.status(500).send('Suratlary pozup bolmady');
+    }
+    if (count) setFlash(req, 'success', `${count} surat pozuldy.`);
+    res.redirect(hotelPhotosUrl(id));
+  });
+});
+
+// Dolandyryşy entek goşulmadyk hyzmatyň sahypasy (taýýar hyzmatlaryň öz routlary ýokarda)
+app.get(`${ADMIN_SERVICES_URL}/:slug`, requireAdmin, (req, res, next) => {
+  const service = SERVICES.find((s) => s.slug === req.params.slug);
+  if (!service || service.ready) return next();
+  res.render('admin/service', { service });
+});
+
 // Tapylmadyk ýollar üçin 404
 app.use((req, res) => {
   res.status(404).send('Sahypa tapylmady');
@@ -1459,7 +2008,7 @@ app.use((err, req, res, next) => {
     if (err.code === 'LIMIT_FILE_SIZE') {
       msg = `Faýl ölçegi rugsat edilenden uly (surat üçin iň köp ${GALLERY_MAX_FILE_MB} MB, wideo üçin 300 MB).`;
     } else if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
-      msg = `Faýl sany rugsat edilenden köp (galereýa üçin bir gezekde iň köp ${GALLERY_MAX_FILES} surat).`;
+      msg = `Faýl sany rugsat edilenden köp (bir gezekde iň köp ${GALLERY_MAX_FILES} surat).`;
     }
     if (wantsJson) return res.status(400).json({ ok: false, error: msg });
     return res.status(400).send(msg);

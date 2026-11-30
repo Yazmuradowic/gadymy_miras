@@ -1,0 +1,46 @@
+<%- include('adminpartials/header'); -%>
+<% const base = '/gadymymiras/admin/services'; %>
+            <header class="admin-header">
+                <div>
+                    <h1>Hyzmatlar</h1>
+                    <p>Saýtdaky «Services» bölüminiň ähli hyzmatlary. Dolandyrmak isleýän hyzmatyňyzy saýlaň.</p>
+                </div>
+                <div class="admin-header-actions">
+                    <a href="/#services" class="btn-outline" target="_blank" rel="noopener">
+                        <i class="fas fa-external-link-alt"></i>
+                        Saýtda görmek
+                    </a>
+                </div>
+            </header>
+    <main class="admin-content">
+        <section class="svc-hub" aria-label="Hyzmatlar">
+            <% services.forEach(function (s) { %>
+                <a href="<%= base %>/<%= s.slug %>" class="admin-card svc-hub-card<%= s.ready ? '' : ' is-pending' %>">
+                    <div class="card-icon <%= s.ready ? 'bg-teal' : 'svc-icon-pending' %>">
+                        <i class="fas <%= s.icon %>"></i>
+                    </div>
+                    <div class="card-body">
+                        <div class="svc-hub-head">
+                            <h2><%= s.title %></h2>
+                            <span class="svc-status <%= s.ready ? 'svc-status--ready' : 'svc-status--pending' %>">
+                                <%= s.ready ? 'Işjeň' : 'Taýýarlanýar' %>
+                            </span>
+                        </div>
+                        <p><%= s.summary %></p>
+                        <% if (s.slug === 'hotel-booking' && hotelStats) { %>
+                            <p class="svc-hub-stats">
+                                <span><i class="fas fa-city"></i> <%= hotelStats.cities %> şäher</span>
+                                <span><i class="fas fa-hotel"></i> <%= hotelStats.hotels %> otel</span>
+                                <span><i class="fas fa-images"></i> <%= hotelStats.photos %> surat</span>
+                            </p>
+                        <% } %>
+                        <span class="card-link">
+                            <span><%= s.ready ? 'Dolandyr' : 'Gir' %></span>
+                            <i class="fas fa-arrow-right"></i>
+                        </span>
+                    </div>
+                </a>
+            <% }) %>
+        </section>
+    </main>
+<%- include('adminpartials/footer'); -%>

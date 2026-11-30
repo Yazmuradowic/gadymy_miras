@@ -1,0 +1,127 @@
+<%- include('adminpartials/header'); -%>
+<%
+    const servicesBase = '/gadymymiras/admin/services';
+    const base = servicesBase + '/hotel-booking';
+    const cityUrl = base + '#city-' + hotel.city_id;
+    const photosUrl = base + '/hotels/' + hotel.id + '/photos';
+%>
+            <header class="admin-header">
+                <div>
+                    <p class="svc-breadcrumb">
+                        <a href="<%= servicesBase %>">Hyzmatlar</a>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        <a href="<%= base %>">Hotel Booking</a>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        <a href="<%= cityUrl %>"><%= hotel.city_name %></a>
+                    </p>
+                    <h1>
+                        <%= hotel.name %>
+                        <% if (hotel.stars) { %><span class="svc-stars" title="<%= hotel.stars %> ýyldyz"><%= '★'.repeat(hotel.stars) %></span><% } %>
+                    </h1>
+                    <p>Oteliň suratlary. Esasy surat saýtdaky Hotel Booking penjiresinde oteliň ýanynda görünýär,
+                        «Photos» düwmesi basylanda bolsa ähli suratlar şu tertipde açylýar.</p>
+                </div>
+                <div class="admin-header-actions">
+                    <a href="<%= cityUrl %>" class="btn-outline">
+                        <i class="fas fa-arrow-left"></i>
+                        Yza
+                    </a>
+                </div>
+            </header>
+    <main class="admin-content">
+        <section class="admin-section">
+            <div class="admin-section-header">
+                <h2>Täze surat goşmak</h2>
+            </div>
+
+            <%- include('adminpartials/flash', { msg: flash }) %>
+
+            <form action="<%= photosUrl %>" method="post" class="login-form js-multi-upload"
+                enctype="multipart/form-data" data-max-files="<%= maxFiles %>" data-max-file-mb="<%= maxFileMb %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="form-group">
+                    <label for="photo_files"><i class="fas fa-images"></i> Surat faýllary</label>
+                    <input type="file" id="photo_files" name="photo_files" accept="image/*" multiple>
+                    <p class="form-hint">
+                        Birnäçe suraty birbada saýlap bolýar (Ctrl ýa-da Shift basyp saklap).
+                        Bir gezekde iň köp <%= maxFiles %> surat, her biri <%= maxFileMb %> MB-dan uly bolmaly däl.
+                        Suratlar awtomatik kiçeldilip, WebP formatyna öwrülýär.
+                    </p>
+                    <div class="upload-preview" hidden></div>
+                </div>
+                <button type="submit" class="btn-login">Goş</button>
+
+                <div class="upload-progress" hidden>
+                    <div class="upload-progress__top">
+                        <div class="upload-progress__label">Ýüklenýär...</div>
+                        <div class="upload-progress__percent">0%</div>
+                    </div>
+                    <div class="upload-progress__bar">
+                        <div class="upload-progress__bar-fill" style="width:0%;"></div>
+                    </div>
+                </div>
+                <div class="upload-progress__error" role="alert" hidden></div>
+            </form>
+        </section>
+
+        <section class="admin-section">
+            <div class="admin-section-header admin-list-header">
+                <h2>Bar bolan suratlar <span class="admin-count">(<%= photos.length %>)</span></h2>
+
+                <% if (photos.length) { %>
+                    <form id="hotelPhotosBulkForm" class="bulk-actions js-bulk-form"
+                        action="<%= photosUrl %>/bulk-delete" method="post"
+                        data-confirm="Saýlanan suratlary hakykatdanam pozmak isleýärsiňizmi?">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <label class="bulk-select-all">
+                            <input type="checkbox" class="js-select-all"> Hemmesini saýla
+                        </label>
+                        <button type="submit" class="btn-ghost js-bulk-submit" disabled>
+                            <i class="fas fa-trash"></i> Saýlananlary poz (<span class="js-bulk-count">0</span>)
+                        </button>
+                    </form>
+                <% } %>
+            </div>
+
+            <% if (photos.length) { %>
+                <div class="gallery-grid">
+                    <% photos.forEach(function (photo, i) { %>
+                        <div class="gallery-item js-selectable svc-photo">
+                            <a href="<%= photo.photo_url %>" class="svc-photo-link" target="_blank" rel="noopener"
+                                title="Uly görnüşde açmak">
+                                <img src="<%= photo.photo_url %>" alt="<%= hotel.name %> – surat <%= i + 1 %>" loading="lazy">
+                            </a>
+                            <% if (i === 0) { %>
+                                <span class="svc-cover-badge"><i class="fas fa-star"></i> Esasy surat</span>
+                            <% } %>
+                            <div class="svc-photo-actions">
+                                <% if (i > 0) { %>
+                                    <form action="<%= photosUrl %>/<%= photo.id %>/cover" method="post">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button type="submit" class="svc-btn svc-btn--sm" title="Bu suraty birinji (esasy) etmek">
+                                            <i class="far fa-star"></i> Esasy et
+                                        </button>
+                                    </form>
+                                <% } %>
+                                <form action="<%= photosUrl %>/<%= photo.id %>/delete" method="post"
+                                    data-confirm="Bu suraty hakykatdanam pozmak isleýärsiňizmi?">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="svc-btn svc-btn--sm svc-btn--danger">
+                                        <i class="fas fa-trash"></i> Poz
+                                    </button>
+                                </form>
+                            </div>
+                            <label class="select-badge" title="Köpçülikleýin pozmak üçin saýla">
+                                <input type="checkbox" class="js-select-item" name="ids" value="<%= photo.id %>"
+                                    form="hotelPhotosBulkForm">
+                                <span>Saýla</span>
+                            </label>
+                        </div>
+                    <% }) %>
+                </div>
+            <% } else { %>
+                <p class="svc-empty">Bu otelde entek surat ýok. Ýokardaky formadan suratlary ýükläň.</p>
+            <% } %>
+        </section>
+    </main>
+<%- include('adminpartials/footer'); -%>

@@ -1954,16 +1954,14 @@ body.hb-lock {
     gap: 0.5rem;
 }
 
+/* Kartoçka: <label class="hb-hotel-main"> oteli saýlaýar, ýanyndaky .hb-hotel-photos galereýany açýar */
 .hb-hotel {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem;
     border: 1px solid var(--hb-border);
     border-radius: 10px;
     background: var(--white);
-    cursor: pointer;
     transition: var(--transition);
 }
 
@@ -1971,15 +1969,26 @@ body.hb-lock {
     border-color: var(--hb-accent);
 }
 
+/* Saýlanan otel: 1px gyra + 1px halka = 2px, kartoçkanyň ölçegi üýtgemeýär */
 .hb-hotel:has(input:checked) {
-    border: 2px solid var(--hb-accent);
-    padding: calc(0.6rem - 1px);
+    border-color: var(--hb-accent);
+    box-shadow: 0 0 0 1px var(--hb-accent);
     background: var(--hb-accent-bg);
 }
 
 .hb-hotel:has(input:focus-visible) {
     outline: 2px solid var(--hb-accent);
-    outline-offset: 2px;
+    outline-offset: 3px;
+}
+
+.hb-hotel-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem;
+    cursor: pointer;
 }
 
 .hb-hotel-icon {
@@ -1989,9 +1998,46 @@ body.hb-lock {
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     border-radius: 8px;
     background: #e8eef6;
     font-size: 1.5rem;
+}
+
+.hb-hotel-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.hb-hotel-photos {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 40px;
+    margin-right: 0.6rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--hb-accent);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.hb-hotel-photos:hover {
+    border-color: var(--hb-accent);
+    background: var(--hb-accent-bg);
+}
+
+.hb-hotel-photos:focus-visible {
+    outline: 2px solid var(--hb-accent);
+    outline-offset: 2px;
 }
 
 .hb-hotel-body {
@@ -2052,6 +2098,87 @@ body.hb-lock {
     margin-top: -0.5rem;
     font-size: 0.85rem;
     color: var(--hb-accent);
+}
+
+.hb-input[aria-invalid="true"] {
+    border-color: #d64545;
+}
+
+.hb-input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgba(214, 69, 69, 0.18);
+}
+
+.hb-date-error {
+    margin-top: -0.5rem;
+    font-size: 0.85rem;
+    color: #c53030;
+}
+
+/* Date fields: type DD.MM.YYYY or pick from the calendar button */
+.hb-date {
+    position: relative;
+}
+
+.hb-date-text {
+    padding-right: 2.5rem;
+}
+
+.hb-date-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 0 8px 8px 0;
+    background: transparent;
+    color: var(--hb-muted);
+    cursor: pointer;
+}
+
+.hb-date-btn:hover {
+    color: var(--hb-accent);
+}
+
+.hb-date-btn:focus-visible {
+    color: var(--hb-accent);
+    outline: 2px solid var(--hb-accent);
+    outline-offset: -2px;
+}
+
+/* Hidden native date input: only used to show the browser's calendar,
+   anchored under the whole field so the popup opens below it */
+.hb-date-native {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Browsers without showPicker(): the native input sits over the button and is tapped directly */
+.hb-date--fallback .hb-date-native {
+    left: auto;
+    right: 0;
+    z-index: 2;
+    width: 40px;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+@media (max-width: 359px) {
+    .hb-row--dates {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* Steppers */
@@ -2132,5 +2259,334 @@ body.hb-lock {
         border-radius: 16px 16px 0 0;
         padding: 1.25rem 1rem 1rem;
         transform: translateY(40px);
+    }
+}
+
+/* HOTEL PHOTOS GALLERY (oteliň "Photos" düwmesi açýar, penjiräniň üstünde) */
+.hb-gallery {
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    display: flex;
+    flex-direction: column;
+    background: rgba(10, 14, 20, 0.97);
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.hb-gallery[hidden] {
+    display: none;
+}
+
+.hb-gallery.is-open {
+    opacity: 1;
+}
+
+.hb-gallery-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.6rem 0.6rem 1.25rem;
+}
+
+.hb-gallery-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.hb-gallery-count {
+    flex: 0 0 auto;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.75);
+    font-variant-numeric: tabular-nums;
+}
+
+.hb-gallery-close {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.hb-gallery-close:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.hb-gallery-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4rem;
+}
+
+.hb-gallery-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+    user-select: none;
+    transition: opacity 0.2s ease;
+}
+
+.hb-gallery-img.is-loading {
+    opacity: 0.35;
+}
+
+.hb-gallery-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.hb-gallery-nav:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.hb-gallery-nav--prev {
+    left: 0.75rem;
+}
+
+.hb-gallery-nav--next {
+    right: 0.75rem;
+}
+
+.hb-gallery--single .hb-gallery-nav {
+    display: none;
+}
+
+.hb-gallery-close:focus-visible,
+.hb-gallery-nav:focus-visible,
+.hb-gallery-thumb:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.hb-gallery-thumbs {
+    position: relative;
+    flex: 0 0 auto;
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.75rem 1rem 1rem;
+    scrollbar-width: thin;
+}
+
+.hb-gallery-thumbs[hidden] {
+    display: none;
+}
+
+.hb-gallery-thumb {
+    flex: 0 0 auto;
+    width: 68px;
+    height: 50px;
+    padding: 0;
+    overflow: hidden;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+/* Az surat bolsa zolak ortada, köp bolsa çepden aýlanýar (kesilmeýär) */
+.hb-gallery-thumb:first-child {
+    margin-left: auto;
+}
+
+.hb-gallery-thumb:last-child {
+    margin-right: auto;
+}
+
+.hb-gallery-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.hb-gallery-thumb:hover {
+    opacity: 0.9;
+}
+
+.hb-gallery-thumb.is-current {
+    opacity: 1;
+    border-color: #fff;
+}
+
+@media (max-width: 600px) {
+    .hb-gallery-stage {
+        padding: 0;
+    }
+
+    .hb-gallery-img {
+        border-radius: 0;
+    }
+
+    .hb-gallery-nav {
+        width: 42px;
+        height: 42px;
+        background: rgba(0, 0, 0, 0.45);
+    }
+
+    .hb-gallery-nav--prev {
+        left: 0.4rem;
+    }
+
+    .hb-gallery-nav--next {
+        right: 0.4rem;
+    }
+}
+
+/* TRANSPORTATION SERVICES MODAL (hb-* stilleri Hotel Booking bilen umumy, tr-* – diňe transport) */
+
+/* .hb-field, .tr-panel ýaly display berlen elementlerde hem "hidden" işlesin */
+.hb-modal [hidden] {
+    display: none !important;
+}
+
+.tr-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Diňe gizlemek/öçürmek üçin ulanylýan fieldset-ler: brauzeriň gyrasy we içki boşlugy bolmasyn */
+.tr-panel,
+.tr-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Saýlanan hyzmatyň meýdançalary – formadaky ýaly aralyk bilen */
+.tr-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.hb-field > legend.hb-label {
+    margin-bottom: 0.4rem;
+}
+
+/* Maglumat gutusy: "Direct flight.", "2 sedans or 1 minivan…" */
+.tr-info {
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    background: var(--hb-accent-bg);
+    color: #2f6fa8;
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.tr-info--warn {
+    background: #fdf1f1;
+    color: #c53030;
+}
+
+.tr-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.tr-link:focus-visible {
+    outline: 2px solid var(--hb-accent);
+    outline-offset: 2px;
+}
+
+/* Checkbox: "I plan to visit Darvaza" */
+.tr-check {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--hb-text);
+    cursor: pointer;
+}
+
+.tr-check input {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--hb-dark);
+    cursor: pointer;
+}
+
+.tr-check input:focus-visible {
+    outline: 2px solid var(--hb-accent);
+    outline-offset: 2px;
+}
+
+/* Escort vehicle: "Car  [− 0 +]" setirleri */
+.tr-counters {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.tr-counter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.tr-counter-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--hb-text);
+}
+
+.tr-stepper {
+    flex: 0 0 auto;
+    width: 190px;
+}
+
+@media (max-width: 400px) {
+    .tr-stepper {
+        width: 150px;
     }
 }

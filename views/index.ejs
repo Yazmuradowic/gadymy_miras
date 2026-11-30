@@ -74,8 +74,8 @@
                         <i class="fas fa-bus"></i>
                     </div>
                     <h3>Transportation Services</h3>
-                    <p>Transportation services between cities and within the city. Taxi, bus and car rental.</p>
-                    <a href="#contact" class="service-btn">Book now</a>
+                    <p>Escort vehicles, private cars with driver, group transport, domestic flights and trains.</p>
+                    <button type="button" class="service-btn" data-open-transport>Book now</button>
                 </div>
                 <div class="service-card">
                     <div class="service-icon">
@@ -155,5 +155,8 @@
             </div>
         </div>
     </section>
+    <!-- Bron penjireleriniň umumy kömekçileri (seneler, sanaýjylar, WhatsApp): iki penjiräniň skriptinden öň -->
+    <script src="/js/booking-utils.js?v=1" defer></script>
     <%- include('partials/hotel-booking'); -%>
+    <%- include('partials/transport-booking'); -%>
     <%- include('partials/footer'); -%>

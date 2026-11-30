@@ -1,0 +1,170 @@
+<%- include('adminpartials/header'); -%>
+<%
+    const servicesBase = '/gadymymiras/admin/services';
+    const base = servicesBase + '/hotel-booking';
+    const flashMsg = typeof flash !== 'undefined' ? flash : null;
+    // Habar degişli şäheriň bölüminde görkezilýär; şäher ýok bolsa (meselem pozulan bolsa) – ýokarda
+    const cityFlash = (cityId) => (flashMsg && flashMsg.cityId === cityId ? flashMsg : null);
+    const pageFlash = flashMsg && !cities.some((c) => c.id === flashMsg.cityId) ? flashMsg : null;
+    const hotelCount = cities.reduce((sum, c) => sum + c.hotels.length, 0);
+%>
+            <header class="admin-header">
+                <div>
+                    <p class="svc-breadcrumb">
+                        <a href="<%= servicesBase %>">Hyzmatlar</a>
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                        <span>Hotel Booking</span>
+                    </p>
+                    <h1><i class="fas fa-hotel svc-title-icon"></i> Hotel Booking</h1>
+                    <p>Saýtdaky «Book now» penjiresiniň şäherleri, otelleri we otel suratlary.</p>
+                </div>
+                <div class="admin-header-actions">
+                    <a href="<%= servicesBase %>" class="btn-outline">
+                        <i class="fas fa-arrow-left"></i>
+                        Ähli hyzmatlar
+                    </a>
+                    <a href="/#services" class="btn-outline" target="_blank" rel="noopener">
+                        <i class="fas fa-external-link-alt"></i>
+                        Saýtda görmek
+                    </a>
+                </div>
+            </header>
+    <main class="admin-content">
+        <section class="admin-section">
+            <div class="admin-section-header admin-list-header">
+                <h2>Şäherler we oteller
+                    <span class="admin-count">(<%= cities.length %> şäher, <%= hotelCount %> otel)</span>
+                </h2>
+            </div>
+
+            <%- include('adminpartials/flash', { msg: pageFlash }) %>
+
+            <form action="<%= base %>/cities" method="post" class="svc-form svc-form--inline">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="svc-field svc-field--grow">
+                    <label for="newCityName">Täze şäher</label>
+                    <input type="text" id="newCityName" name="name" maxlength="<%= limits.cityName %>"
+                        placeholder="Mysal: Balkanabat" required>
+                </div>
+                <button type="submit" class="svc-btn svc-btn--primary"><i class="fas fa-plus"></i> Şäher goş</button>
+            </form>
+            <p class="form-hint">
+                Şäherleriň we otelleriň atlary, bellikleri saýtda (iňlis dilinde) şu ýazylyşy ýaly görkezilýär.
+                Saýtdaky penjirede olar şu sahypadaky tertipde çykýar.
+            </p>
+        </section>
+
+        <% if (!cities.length) { %>
+            <section class="admin-section">
+                <p class="svc-empty">Entäk hiç hili şäher ýok. Ýokardaky formadan ilkinji şäheri goşuň.</p>
+            </section>
+        <% } %>
+
+        <% cities.forEach(function (city) { %>
+            <section class="admin-section svc-city" id="city-<%= city.id %>">
+                <div class="svc-city-head">
+                    <h2 class="svc-city-title">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <%= city.name %>
+                        <span class="admin-count">(<%= city.hotels.length %> otel)</span>
+                    </h2>
+                    <div class="svc-actions">
+                        <button type="button" class="svc-btn" data-toggle-target="city-edit-<%= city.id %>"
+                            aria-controls="city-edit-<%= city.id %>" aria-expanded="false">
+                            <i class="fas fa-edit"></i> Üýtget
+                        </button>
+                        <form action="<%= base %>/cities/<%= city.id %>/delete" method="post"
+                            data-confirm="«<%= city.name %>» şäherini pozmak isleýärsiňizmi?<%= city.hotels.length ? ' Onuň ' + city.hotels.length + ' oteli we olaryň ähli suratlary hem pozular.' : '' %>">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="svc-btn svc-btn--danger"><i class="fas fa-trash"></i> Poz</button>
+                        </form>
+                    </div>
+                </div>
+
+                <form id="city-edit-<%= city.id %>" action="<%= base %>/cities/<%= city.id %>/update" method="post"
+                    class="svc-form svc-form--inline svc-panel" hidden>
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="svc-field svc-field--grow">
+                        <label for="city-name-<%= city.id %>">Şäheriň ady</label>
+                        <input type="text" id="city-name-<%= city.id %>" name="name" value="<%= city.name %>"
+                            maxlength="<%= limits.cityName %>" required>
+                    </div>
+                    <button type="submit" class="svc-btn svc-btn--primary"><i class="fas fa-check"></i> Ýatda sakla</button>
+                    <button type="button" class="svc-btn svc-btn--plain" data-toggle-target="city-edit-<%= city.id %>">Goý bolsun</button>
+                </form>
+
+                <%- include('adminpartials/flash', { msg: cityFlash(city.id) }) %>
+
+                <% if (city.hotels.length) { %>
+                    <ul class="svc-hotels">
+                        <% city.hotels.forEach(function (hotel) { %>
+                            <% const photosUrl = base + '/hotels/' + hotel.id + '/photos'; %>
+                            <li class="svc-hotel" id="hotel-<%= hotel.id %>">
+                                <div class="svc-hotel-row">
+                                    <a href="<%= photosUrl %>" class="svc-thumb" title="Suratlary dolandyrmak">
+                                        <% if (hotel.photos.length) { %>
+                                            <img src="<%= hotel.photos[0].url %>" alt="" loading="lazy">
+                                        <% } else { %>
+                                            <i class="fas fa-hotel" aria-hidden="true"></i>
+                                        <% } %>
+                                    </a>
+                                    <div class="svc-hotel-info">
+                                        <p class="svc-hotel-name">
+                                            <span><%= hotel.name %></span>
+                                            <% if (hotel.stars) { %>
+                                                <span class="svc-stars" title="<%= hotel.stars %> ýyldyz"><%= '★'.repeat(hotel.stars) %></span>
+                                            <% } %>
+                                        </p>
+                                        <% if (hotel.note) { %>
+                                            <p class="svc-hotel-note"><%= hotel.note %></p>
+                                        <% } %>
+                                    </div>
+                                    <div class="svc-actions">
+                                        <a href="<%= photosUrl %>" class="svc-btn">
+                                            <i class="fas fa-images"></i> Suratlar
+                                            <span class="svc-badge"><%= hotel.photos.length %></span>
+                                        </a>
+                                        <button type="button" class="svc-btn" data-toggle-target="hotel-edit-<%= hotel.id %>"
+                                            aria-controls="hotel-edit-<%= hotel.id %>" aria-expanded="false">
+                                            <i class="fas fa-edit"></i> Üýtget
+                                        </button>
+                                        <form action="<%= base %>/hotels/<%= hotel.id %>/delete" method="post"
+                                            data-confirm="«<%= hotel.name %>» otelini pozmak isleýärsiňizmi?<%= hotel.photos.length ? ' Onuň ' + hotel.photos.length + ' suraty hem pozular.' : '' %>">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="svc-btn svc-btn--danger"><i class="fas fa-trash"></i> Poz</button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <form id="hotel-edit-<%= hotel.id %>" action="<%= base %>/hotels/<%= hotel.id %>/update" method="post"
+                                    class="svc-form svc-panel" hidden>
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <%- include('adminpartials/hotel_fields', { idPrefix: 'hotel-' + hotel.id, hotel: hotel, cityId: city.id, showCity: true }) %>
+                                    <div class="svc-form-actions">
+                                        <button type="submit" class="svc-btn svc-btn--primary"><i class="fas fa-check"></i> Ýatda sakla</button>
+                                        <button type="button" class="svc-btn svc-btn--plain" data-toggle-target="hotel-edit-<%= hotel.id %>">Goý bolsun</button>
+                                    </div>
+                                </form>
+                            </li>
+                        <% }) %>
+                    </ul>
+                <% } else { %>
+                    <p class="svc-empty">Bu şäherde entek otel ýok.</p>
+                <% } %>
+
+                <%# Oteli ýok şäherde forma açyk durýar – täze şäher goşulandan soň indiki ädim otel goşmak %>
+                <details class="svc-add" <%= city.hotels.length ? '' : 'open' %>>
+                    <summary class="svc-btn"><i class="fas fa-plus"></i> Täze otel goş</summary>
+                    <form action="<%= base %>/hotels" method="post" class="svc-form svc-panel">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="hidden" name="city_id" value="<%= city.id %>">
+                        <%- include('adminpartials/hotel_fields', { idPrefix: 'new-hotel-' + city.id, hotel: null, cityId: city.id, showCity: false }) %>
+                        <div class="svc-form-actions">
+                            <button type="submit" class="svc-btn svc-btn--primary"><i class="fas fa-plus"></i> Goş</button>
+                        </div>
+                    </form>
+                </details>
+            </section>
+        <% }) %>
+    </main>
+<%- include('adminpartials/footer'); -%>

@@ -17,17 +17,35 @@
                     <div class="hb-hotels" id="hbHotels"></div>
                 </fieldset>
 
-                <div class="hb-row">
+                <!-- Sene elde ýazylyp (GG.AA.ÝÝÝÝ) hem, senenama düwmesinden saýlanyp hem bilner -->
+                <div class="hb-row hb-row--dates">
                     <div class="hb-field">
                         <label class="hb-label" for="hbCheckin">Check-in</label>
-                        <input class="hb-input" type="date" id="hbCheckin" name="checkin" required>
+                        <div class="hb-date">
+                            <input class="hb-input hb-date-text" type="text" id="hbCheckin" name="checkin"
+                                   placeholder="DD.MM.YYYY" inputmode="decimal" autocomplete="off" maxlength="10"
+                                   aria-describedby="hbDateError" required>
+                            <button type="button" class="hb-date-btn" aria-label="Open calendar for check-in date">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                            </button>
+                            <input class="hb-date-native" type="date" tabindex="-1" aria-hidden="true">
+                        </div>
                     </div>
                     <div class="hb-field">
                         <label class="hb-label" for="hbCheckout">Check-out</label>
-                        <input class="hb-input" type="date" id="hbCheckout" name="checkout" required>
+                        <div class="hb-date">
+                            <input class="hb-input hb-date-text" type="text" id="hbCheckout" name="checkout"
+                                   placeholder="DD.MM.YYYY" inputmode="decimal" autocomplete="off" maxlength="10"
+                                   aria-describedby="hbDateError" required>
+                            <button type="button" class="hb-date-btn" aria-label="Open calendar for check-out date">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                            </button>
+                            <input class="hb-date-native" type="date" tabindex="-1" aria-hidden="true">
+                        </div>
                     </div>
                 </div>
                 <p class="hb-nights" id="hbNights" hidden></p>
+                <p class="hb-date-error" id="hbDateError" aria-live="polite" hidden></p>
 
                 <div class="hb-row">
                     <div class="hb-field">
@@ -95,4 +113,26 @@
             </form>
         </div>
     </div>
-    <script src="/js/hotel-booking.js?v=1" defer></script>
+
+    <!-- Oteliň suratlary: oteliň ýanyndaky "Photos" düwmesi açýar -->
+    <div class="hb-gallery" id="hbGallery" role="dialog" aria-modal="true" aria-labelledby="hbGalleryTitle" hidden>
+        <div class="hb-gallery-bar">
+            <p class="hb-gallery-title" id="hbGalleryTitle"></p>
+            <p class="hb-gallery-count" aria-live="polite"></p>
+            <button type="button" class="hb-gallery-close" data-hbg-close aria-label="Close photos">&times;</button>
+        </div>
+        <div class="hb-gallery-stage">
+            <button type="button" class="hb-gallery-nav hb-gallery-nav--prev" data-hbg-step="-1" aria-label="Previous photo">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <img class="hb-gallery-img" alt="">
+            <button type="button" class="hb-gallery-nav hb-gallery-nav--next" data-hbg-step="1" aria-label="Next photo">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+        </div>
+        <div class="hb-gallery-thumbs"></div>
+    </div>
+
+    <!-- Şäherler, oteller we suratlar admin paneldäki "Hyzmatlar" bölüminden (bazadan) gelýär -->
+    <script type="application/json" id="hbCatalog"><%- typeof hotelCatalogJson !== 'undefined' ? hotelCatalogJson : '[]' %></script>
+    <script src="/js/hotel-booking.js?v=4" defer></script>

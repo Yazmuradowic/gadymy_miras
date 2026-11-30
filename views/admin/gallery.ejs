@@ -21,7 +21,7 @@
                 </div>
             <% } %>
 
-            <form id="galleryUploadForm" action="/gadymymiras/admin/gallery" method="post" class="login-form"
+            <form id="galleryUploadForm" action="/gadymymiras/admin/gallery" method="post" class="login-form js-multi-upload"
                 enctype="multipart/form-data" data-max-files="<%= maxFiles %>" data-max-file-mb="<%= maxFileMb %>">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div class="form-group">

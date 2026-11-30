@@ -50,20 +50,21 @@ document.addEventListener('submit', function (e) {
     });
 })();
 
-// 3) Galereýa: birnäçe suraty birbada ýüklemek (öňünden barlag, kiçi suratlar, progress)
-(function () {
-    var form = document.getElementById('galleryUploadForm');
-    if (!form || !window.FormData || !window.XMLHttpRequest) return;
+// 3) Birnäçe suraty birbada ýüklemek: galereýa we otel suratlary (öňünden barlag, kiçi suratlar, progress).
+//    <form class="js-multi-upload" data-max-files data-max-file-mb> içinde: input[type=file][multiple],
+//    .upload-preview, .upload-progress, .upload-progress__error we islege görä input[name=image_url]
+function setupMultiUpload(form) {
+    if (!window.FormData || !window.XMLHttpRequest) return;
 
-    var fileInput = form.querySelector('input[type="file"][name="image_files"]');
+    var fileInput = form.querySelector('input[type="file"][multiple]');
     var urlInput = form.querySelector('input[name="image_url"]');
-    var preview = document.getElementById('galleryUploadPreview');
-    var submitBtn = document.getElementById('galleryUploadSubmit');
-    var progress = document.getElementById('galleryUploadProgress');
+    var preview = form.querySelector('.upload-preview');
+    var submitBtn = form.querySelector('button[type="submit"]');
+    var progress = form.querySelector('.upload-progress');
     var labelEl = progress.querySelector('.upload-progress__label');
     var percentEl = progress.querySelector('.upload-progress__percent');
     var barEl = progress.querySelector('.upload-progress__bar-fill');
-    var errorEl = document.getElementById('galleryUploadError');
+    var errorEl = form.querySelector('.upload-progress__error');
 
     var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 30;
     var maxFileMb = parseInt(form.getAttribute('data-max-file-mb'), 10) || 10;
@@ -99,7 +100,9 @@ document.addEventListener('submit', function (e) {
     // Saýlanan faýllardaky meseleler (sany, ölçegi) – ýüklemezden öň
     function validate(files) {
         if (!files.length && !(urlInput && urlInput.value.trim())) {
-            return 'Iň bolmanda bir surat faýly saýlamaly ýa-da URL girizmeli.';
+            return urlInput
+                ? 'Iň bolmanda bir surat faýly saýlamaly ýa-da URL girizmeli.'
+                : 'Iň bolmanda bir surat faýly saýlamaly.';
         }
         if (files.length > maxFiles) {
             return 'Bir gezekde iň köp ' + maxFiles + ' surat ýükläp bolýar. Siz ' + files.length + ' surat saýladyňyz.';
@@ -214,4 +217,28 @@ document.addEventListener('submit', function (e) {
 
         xhr.send(new FormData(form));
     });
-})();
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('form.js-multi-upload'), setupMultiUpload);
+
+// 4) [data-toggle-target="id"] düwmesi gizlin bölümi (meselem "Üýtget" formasyny) açýar / ýapýar.
+//    Ýapylanda forma öňki bahalaryna gaýdýar – ýatda saklanmadyk üýtgeşmeler galmaýar.
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-toggle-target]');
+    if (!btn) return;
+    var target = document.getElementById(btn.getAttribute('data-toggle-target'));
+    if (!target) return;
+
+    var open = target.hidden;
+    target.hidden = !open;
+    document.querySelectorAll('[data-toggle-target="' + target.id + '"][aria-expanded]').forEach(function (b) {
+        b.setAttribute('aria-expanded', String(open));
+    });
+
+    if (open) {
+        var field = target.querySelector('input:not([type="hidden"]), select, textarea');
+        if (field) field.focus();
+    } else if (target.tagName === 'FORM') {
+        target.reset();
+    }
+});

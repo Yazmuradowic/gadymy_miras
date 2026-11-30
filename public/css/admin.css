@@ -1117,3 +1117,604 @@ body.msg-modal-open {
 .admin-section .pagination__dots {
     color: #9ca3af;
 }
+
+/* .login-form ak login penjiresi üçin ýazylan: admin bölümleriniň garaňky fonunda ýazgylar okalar ýaly */
+.admin-section .login-form label {
+    color: #cbd5e1;
+}
+
+.admin-section .login-form label i {
+    color: #94a3b8;
+}
+
+/* ---------- Hyzmatlar: ähli hyzmatlaryň sanawy we gapdal menýu ---------- */
+.bg-teal {
+    background: linear-gradient(135deg, #2dd4bf, #0d9488);
+}
+
+.nav-sub {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin: 0.15rem 0 0.35rem 1.45rem;
+    padding-left: 0.55rem;
+    border-left: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+/* Uzyn at iki setire geçse-de gowy görünsin diýip pill däl-de, tegelek burçly */
+.nav-subitem {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.38rem 0.7rem;
+    border-radius: 10px;
+    color: #9ca3af;
+    font-size: 0.82rem;
+    line-height: 1.3;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-subitem i {
+    width: 16px;
+    text-align: center;
+    font-size: 0.78rem;
+}
+
+.nav-subitem:hover {
+    background: rgba(148, 163, 184, 0.12);
+    color: #e5e7eb;
+}
+
+.nav-subitem.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: #f9fafb;
+    font-weight: 600;
+}
+
+/* Dolandyryşy entek ýok hyzmatlar menýuda öçügräk */
+.nav-subitem.is-pending:not(.active) {
+    color: #6b7280;
+}
+
+/* Sözbaşydaky düwmeleriň ýazgysy bölünmesin ("Saýtda görmek", "Ähli hyzmatlar") */
+.admin-header-actions .btn-outline {
+    white-space: nowrap;
+}
+
+/* padding: 0 – style.css-däki umumy "section { padding: 5rem 0 }" düzgüni täsir etmesin */
+.svc-hub {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1.25rem;
+    padding: 0;
+}
+
+.svc-hub-card {
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.svc-hub-card:hover {
+    border-color: rgba(56, 189, 248, 0.7);
+    transform: translateY(-2px);
+}
+
+.svc-hub-card:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 3px;
+}
+
+.svc-hub-card .card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.svc-hub-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.svc-status {
+    flex: 0 0 auto;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.svc-status--ready {
+    background: rgba(34, 197, 94, 0.18);
+    color: #bbf7d0;
+}
+
+.svc-status--pending {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+}
+
+.svc-hub-card.is-pending {
+    background: rgba(15, 23, 42, 0.72);
+}
+
+.svc-hub-card.is-pending .card-body h2 {
+    color: #cbd5e1;
+}
+
+.svc-icon-pending {
+    background: rgba(148, 163, 184, 0.22);
+    color: #cbd5e1;
+}
+
+.svc-hub-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.9rem;
+}
+
+.card-body .svc-hub-stats {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+}
+
+.svc-hub-stats i {
+    margin-right: 0.15rem;
+    color: #2dd4bf;
+}
+
+/* Dolandyryşy entek goşulmadyk hyzmatyň sahypasy */
+.svc-pending {
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+}
+
+.svc-pending-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+    font-size: 1.5rem;
+}
+
+.svc-pending h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+    color: #f1f5f9;
+}
+
+.svc-pending p {
+    max-width: 560px;
+    margin: 0 auto 1.25rem;
+    color: #9ca3af;
+    line-height: 1.6;
+}
+
+.svc-pending-actions {
+    justify-content: center;
+}
+
+@media (max-width: 768px) {
+    /* Dar ekranda menýu keseligine – içki sanaw görkezilmeýär */
+    .nav-sub {
+        display: none;
+    }
+}
+
+/* ---------- Hyzmatlar → Hotel Booking (şäherler, oteller, otel suratlary) ---------- */
+
+.svc-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.6);
+    color: #e5e7eb;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.svc-btn:hover {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+}
+
+.svc-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+.svc-btn--primary {
+    background: #38bdf8;
+    border-color: #38bdf8;
+    color: #0f172a;
+}
+
+.svc-btn--primary:hover {
+    background: #7dd3fc;
+    border-color: #7dd3fc;
+}
+
+.svc-btn--danger {
+    background: rgba(127, 29, 29, 0.35);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+}
+
+.svc-btn--danger:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #fff;
+}
+
+.svc-btn--plain {
+    background: transparent;
+    border-color: transparent;
+    color: #9ca3af;
+}
+
+.svc-btn--plain:hover {
+    background: rgba(148, 163, 184, 0.12);
+    border-color: transparent;
+    color: #e5e7eb;
+}
+
+.svc-btn--sm {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+}
+
+.svc-badge {
+    min-width: 1.5em;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.22);
+    color: #e0f2fe;
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.svc-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.svc-actions form {
+    margin: 0;
+}
+
+/* Formalar – garaňky fon üçin okalýan meýdançalar */
+.svc-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.svc-form--inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.svc-form[hidden] {
+    display: none;
+}
+
+.svc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.svc-field--grow {
+    flex: 1 1 240px;
+}
+
+.svc-field label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #cbd5e1;
+}
+
+.svc-optional {
+    font-weight: 400;
+    color: #9ca3af;
+}
+
+.svc-field input,
+.svc-field select {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(2, 6, 23, 0.55);
+    color: #f1f5f9;
+    font: inherit;
+    font-size: 0.92rem;
+}
+
+.svc-field select option {
+    background: #0f172a;
+    color: #f1f5f9;
+}
+
+.svc-field input::placeholder {
+    color: #64748b;
+}
+
+.svc-field input:focus,
+.svc-field select:focus {
+    outline: none;
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+}
+
+.svc-form-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.svc-form-grid > .svc-field {
+    flex: 1 1 160px;
+}
+
+.svc-form-grid > .svc-field--grow {
+    flex: 3 1 240px;
+}
+
+.svc-form-grid > .svc-field--wide {
+    flex-basis: 100%;
+}
+
+.svc-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Açylýan formalar: şäheri / oteli üýtgetmek, täze otel goşmak */
+.svc-panel {
+    margin-top: 0.75rem;
+    padding: 0.9rem;
+    border-radius: 12px;
+    border: 1px dashed rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.06);
+}
+
+/* Şäher bölümleri */
+.svc-city {
+    scroll-margin-top: 1rem;
+}
+
+.svc-city:target {
+    border-color: rgba(56, 189, 248, 0.75);
+}
+
+.svc-city-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.svc-city-title {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    color: #f9fafb;
+}
+
+.svc-city-title > i {
+    color: #38bdf8;
+}
+
+.svc-city .admin-success,
+.svc-city .login-error {
+    margin: 0.9rem 0 0;
+}
+
+.svc-empty {
+    margin: 1rem 0 0;
+    color: #9ca3af;
+    font-size: 0.9rem;
+}
+
+.svc-hotels {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.svc-hotel {
+    padding: 0.65rem 0.75rem;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(2, 6, 23, 0.35);
+}
+
+.svc-hotel-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+}
+
+.svc-thumb {
+    flex: 0 0 auto;
+    width: 76px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.12);
+    color: #64748b;
+    font-size: 1.3rem;
+    text-decoration: none;
+}
+
+.svc-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.svc-hotel-info {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.svc-hotel-name {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-weight: 700;
+    color: #f1f5f9;
+}
+
+.svc-stars {
+    color: #fbbf24;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+}
+
+.svc-hotel-note {
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    color: #9ca3af;
+}
+
+.svc-add {
+    margin-top: 1rem;
+}
+
+.svc-add > summary {
+    width: fit-content;
+    list-style: none;
+}
+
+.svc-add > summary::-webkit-details-marker {
+    display: none;
+}
+
+.svc-add[open] > summary {
+    border-color: #38bdf8;
+}
+
+/* Oteliň suratlary sahypasy (.admin-header p düzgüninden güýçli bolar ýaly .admin-header bilen) */
+.admin-header .svc-breadcrumb {
+    margin: 0 0 0.35rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+    color: #9ca3af;
+}
+
+.svc-breadcrumb a {
+    color: #a5b4fc;
+    text-decoration: none;
+}
+
+.admin-header .svc-breadcrumb span {
+    color: #e5e7eb;
+}
+
+.svc-title-icon {
+    margin-right: 0.35rem;
+    font-size: 0.9em;
+    color: #38bdf8;
+}
+
+.svc-breadcrumb a:hover {
+    color: #c4b5fd;
+    text-decoration: underline;
+}
+
+.svc-breadcrumb i {
+    font-size: 0.6rem;
+}
+
+.admin-header h1 .svc-stars {
+    font-size: 1rem;
+    vertical-align: middle;
+}
+
+.svc-photo {
+    position: relative;
+}
+
+.svc-photo-link {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.svc-cover-badge {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #fbbf24;
+    color: #1f2937;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.svc-photo-actions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 2rem 0.6rem 0.6rem;
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.92), transparent);
+}
+
+.svc-photo-actions form {
+    margin: 0;
+}

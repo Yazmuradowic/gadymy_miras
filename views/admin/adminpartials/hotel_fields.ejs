@@ -1,0 +1,37 @@
+<%#
+    Oteliň forma meýdançalary (täze otel goşmak we üýtgetmek üçin umumy).
+    include('adminpartials/hotel_fields', { idPrefix, hotel, cityId, showCity })
+    hotel – üýtgedilýän otel (täze otel üçin null); showCity – şäher saýlamak meýdançasyny görkezmek.
+%>
+<% const h = hotel || { name: '', stars: null, note: '' }; %>
+<div class="svc-form-grid">
+    <% if (showCity) { %>
+        <div class="svc-field">
+            <label for="<%= idPrefix %>-city">Şäher</label>
+            <select id="<%= idPrefix %>-city" name="city_id">
+                <% cities.forEach(function (c) { %>
+                    <option value="<%= c.id %>" <%= c.id === cityId ? 'selected' : '' %>><%= c.name %></option>
+                <% }) %>
+            </select>
+        </div>
+    <% } %>
+    <div class="svc-field svc-field--grow">
+        <label for="<%= idPrefix %>-name">Oteliň ady</label>
+        <input type="text" id="<%= idPrefix %>-name" name="name" value="<%= h.name %>"
+            maxlength="<%= limits.hotelName %>" placeholder="Mysal: Yyldyz Hotel" required>
+    </div>
+    <div class="svc-field">
+        <label for="<%= idPrefix %>-stars">Ýyldyz</label>
+        <select id="<%= idPrefix %>-stars" name="stars">
+            <option value="">Görkezilmesin</option>
+            <% for (let s = 5; s >= 1; s--) { %>
+                <option value="<%= s %>" <%= h.stars === s ? 'selected' : '' %>><%= '★'.repeat(s) %> (<%= s %>)</option>
+            <% } %>
+        </select>
+    </div>
+    <div class="svc-field svc-field--wide">
+        <label for="<%= idPrefix %>-note">Gysga bellik <span class="svc-optional">(islege görä)</span></label>
+        <input type="text" id="<%= idPrefix %>-note" name="note" value="<%= h.note %>"
+            maxlength="<%= limits.hotelNote %>" placeholder="Mysal: City centre, panoramic views">
+    </div>
+</div>

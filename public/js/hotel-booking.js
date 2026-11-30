@@ -2,46 +2,31 @@
 (function () {
     'use strict';
 
-    // Haýyşlar şu WhatsApp belgisine gelýär (diňe sanlar, + belgisiz)
-    var WHATSAPP_NUMBER = '99365667050';
+    // Seneler, sanaýjylar we WhatsApp: booking-utils.js (WhatsApp belgisi hem şol ýerde)
+    var U = window.GMBooking;
+    if (!U) return;
 
-    // Şäherler we otellar — täze otel goşmak üçin şu ýere ýazyň
-    var CITIES = [
-        {
-            name: 'Ashgabat',
-            hotels: [
-                { name: 'Yyldyz Hotel', stars: 5, note: 'City centre, panoramic views' },
-                { name: 'Sofitel Ashgabat Oguzkent', stars: 5, note: 'Business & leisure' },
-                { name: 'Grand Turkmen', stars: 4, note: 'Central location' },
-                { name: 'Ak Altyn', stars: 4, note: 'Near the main avenue' }
-            ]
-        },
-        {
-            name: 'Awaza',
-            hotels: [
-                { name: 'Hazar Hotel', stars: 5, note: 'Seafront resort on the Caspian' },
-                { name: 'Yelken Hotel', stars: 5, note: 'Beachfront, yacht club' },
-                { name: 'Kuwwat Hotel', stars: 4, note: 'Resort zone, private beach' }
-            ]
-        },
-        {
-            name: 'Mary',
-            hotels: [
-                { name: 'Margiana Hotel', stars: 4, note: 'City centre, near Merv' },
-                { name: 'Mary Hotel', stars: 4, note: 'Comfortable city hotel' },
-                { name: 'Sanjar Hotel', stars: 3, note: 'Good value' }
-            ]
-        },
-        {
-            name: 'Türkmenabat',
-            hotels: [
-                { name: 'Lebap Hotel', stars: 4, note: 'City centre' },
-                { name: 'Jeyhun Hotel', stars: 3, note: 'Near the Amu Darya' }
-            ]
+    // Şäherler, oteller we olaryň suratlary admin paneldäki "Hyzmatlar" bölüminden dolandyrylýar.
+    // Sahypa bilen bile gelýär: <script type="application/json" id="hbCatalog">
+    //   [{ name, hotels: [{ name, stars, note, photos: ['/image/hotels/....webp', ...] }] }]
+    var CITIES = readCatalog();
+
+    function readCatalog() {
+        var el = document.getElementById('hbCatalog');
+        try {
+            var data = JSON.parse(el ? el.textContent : '[]');
+            return Array.isArray(data) ? data : [];
+        } catch (err) {
+            return [];
         }
-    ];
+    }
 
     var HELP_OPTION = { name: 'Help me choose', note: 'Our manager will suggest options', help: true };
+
+    var CAMERA_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
+        '<circle cx="12" cy="13" r="4"/></svg>';
 
     var overlay = document.getElementById('hotelBookingOverlay');
     if (!overlay) return;
@@ -56,6 +41,12 @@
 
     // ---------- Şäherler we otellar ----------
     function renderCities() {
+        // Admin entek şäher goşmadyk bolsa: şäher saýlawy gizlenýär, diňe "Help me choose" galýar
+        if (!CITIES.length) {
+            citiesBox.closest('fieldset').hidden = true;
+            renderHotels({ name: '', hotels: [] });
+            return;
+        }
         CITIES.forEach(function (city, i) {
             var label = document.createElement('label');
             label.className = 'hb-chip';
@@ -74,11 +65,18 @@
         renderHotels(CITIES[0]);
     }
 
+    // Otel kartoçkasy: <label> oteli saýlaýar, ýanyndaky "Photos" düwmesi (surat bar bolsa) galereýany açýar.
+    // Düwme label-iň daşynda – basylanda otel saýlanmaýar.
     function renderHotels(city) {
         hotelsBox.textContent = '';
         city.hotels.concat([HELP_OPTION]).forEach(function (hotel, i) {
+            var photos = Array.isArray(hotel.photos) ? hotel.photos : [];
+
+            var card = document.createElement('div');
+            card.className = 'hb-hotel' + (hotel.help ? ' hb-hotel--help' : '');
+
             var label = document.createElement('label');
-            label.className = 'hb-hotel' + (hotel.help ? ' hb-hotel--help' : '');
+            label.className = 'hb-hotel-main';
 
             var input = document.createElement('input');
             input.type = 'radio';
@@ -90,7 +88,16 @@
             var icon = document.createElement('span');
             icon.className = 'hb-hotel-icon';
             icon.setAttribute('aria-hidden', 'true');
-            icon.textContent = hotel.help ? '💬' : '🏨';
+            if (photos.length) {
+                var thumb = document.createElement('img');
+                thumb.src = photos[0];
+                thumb.alt = '';
+                thumb.loading = 'lazy';
+                thumb.decoding = 'async';
+                icon.appendChild(thumb);
+            } else {
+                icon.textContent = hotel.help ? '💬' : '🏨';
+            }
 
             var body = document.createElement('span');
             body.className = 'hb-hotel-body';
@@ -108,66 +115,213 @@
                 body.appendChild(stars);
             }
 
-            var note = document.createElement('span');
-            note.className = 'hb-hotel-note';
-            note.textContent = hotel.note;
-            body.appendChild(note);
+            if (hotel.note) {
+                var note = document.createElement('span');
+                note.className = 'hb-hotel-note';
+                note.textContent = hotel.note;
+                body.appendChild(note);
+            }
 
             label.appendChild(input);
             label.appendChild(icon);
             label.appendChild(body);
-            hotelsBox.appendChild(label);
+            card.appendChild(label);
+
+            if (photos.length) {
+                var photosBtn = document.createElement('button');
+                photosBtn.type = 'button';
+                photosBtn.className = 'hb-hotel-photos';
+                photosBtn.setAttribute('aria-label', 'View photos of ' + hotel.name + ' (' + photos.length + ')');
+                photosBtn.title = 'View photos';
+                photosBtn.innerHTML = CAMERA_ICON;
+                var photosCount = document.createElement('span');
+                photosCount.textContent = photos.length;
+                photosBtn.appendChild(photosCount);
+                photosBtn.addEventListener('click', function () {
+                    openGallery(hotel.name, photos, photosBtn);
+                });
+                card.appendChild(photosBtn);
+            }
+
+            hotelsBox.appendChild(card);
         });
     }
 
+    // ---------- Oteliň suratlary (galereýa) ----------
+    // Penjiräniň üstünde açylýar: ←/→ (ýa-da barmak bilen süýşürmek) – indiki/öňki surat, Esc – ýapmak.
+    var gallery = document.getElementById('hbGallery');
+    var galleryImg = gallery.querySelector('.hb-gallery-img');
+    var galleryTitle = gallery.querySelector('.hb-gallery-title');
+    var galleryCount = gallery.querySelector('.hb-gallery-count');
+    var galleryStage = gallery.querySelector('.hb-gallery-stage');
+    var galleryThumbs = gallery.querySelector('.hb-gallery-thumbs');
+    var galleryState = { name: '', photos: [], index: 0, opener: null };
+
+    function isGalleryOpen() {
+        return !gallery.hidden;
+    }
+
+    function showPhoto(index) {
+        var photos = galleryState.photos;
+        var n = photos.length;
+        if (!n) return;
+        var i = ((index % n) + n) % n;
+        galleryState.index = i;
+
+        if (galleryImg.getAttribute('src') !== photos[i]) {
+            galleryImg.classList.add('is-loading');
+            galleryImg.src = photos[i];
+        }
+        galleryImg.alt = galleryState.name + ' — photo ' + (i + 1) + ' of ' + n;
+        galleryCount.textContent = n > 1 ? (i + 1) + ' / ' + n : '';
+
+        Array.prototype.forEach.call(galleryThumbs.children, function (thumb, j) {
+            var current = j === i;
+            thumb.classList.toggle('is-current', current);
+            if (current) {
+                thumb.setAttribute('aria-current', 'true');
+                // Saýlanan kiçi suraty zolagyň ortasyna getir (sahypanyň özüni aýlamazdan)
+                galleryThumbs.scrollTo({
+                    left: thumb.offsetLeft - (galleryThumbs.clientWidth - thumb.offsetWidth) / 2,
+                    behavior: 'smooth'
+                });
+            } else {
+                thumb.removeAttribute('aria-current');
+            }
+        });
+
+        // Goňşy suratlary öňünden ýükle – geçende garaşmaly bolmasyn
+        if (n > 1) {
+            new Image().src = photos[(i + 1) % n];
+            new Image().src = photos[(i - 1 + n) % n];
+        }
+    }
+
+    galleryImg.addEventListener('load', function () { galleryImg.classList.remove('is-loading'); });
+    galleryImg.addEventListener('error', function () { galleryImg.classList.remove('is-loading'); });
+
+    function openGallery(name, photos, opener) {
+        galleryState = { name: name, photos: photos, index: 0, opener: opener };
+        galleryTitle.textContent = name;
+        gallery.classList.toggle('hb-gallery--single', photos.length < 2);
+
+        galleryThumbs.textContent = '';
+        galleryThumbs.hidden = photos.length < 2;
+        photos.forEach(function (url, j) {
+            var thumb = document.createElement('button');
+            thumb.type = 'button';
+            thumb.className = 'hb-gallery-thumb';
+            thumb.setAttribute('aria-label', 'Photo ' + (j + 1));
+            var img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.loading = 'lazy';
+            thumb.appendChild(img);
+            thumb.addEventListener('click', function () { showPhoto(j); });
+            galleryThumbs.appendChild(thumb);
+        });
+
+        // Arkadaky penjire fokus we klik almasyn (inert goldanmaýan brauzerde zyýany ýok)
+        overlay.inert = true;
+        gallery.hidden = false;
+        void gallery.offsetWidth;
+        gallery.classList.add('is-open');
+        showPhoto(0);
+        gallery.querySelector('.hb-gallery-close').focus();
+    }
+
+    function closeGallery() {
+        gallery.classList.remove('is-open');
+        gallery.hidden = true;
+        overlay.inert = false;
+        galleryImg.removeAttribute('src');
+        galleryThumbs.textContent = '';
+        if (galleryState.opener && galleryState.opener.focus) galleryState.opener.focus();
+    }
+
+    gallery.addEventListener('click', function (e) {
+        // Suratyň daşyndaky boş meýdana basylanda hem ýapylýar
+        if (e.target.closest('[data-hbg-close]') || e.target === galleryStage || e.target === gallery) {
+            closeGallery();
+            return;
+        }
+        var step = e.target.closest('[data-hbg-step]');
+        if (step) showPhoto(galleryState.index + Number(step.dataset.hbgStep));
+    });
+
+    var touchStartX = null;
+    galleryStage.addEventListener('touchstart', function (e) {
+        touchStartX = e.touches.length === 1 ? e.touches[0].clientX : null;
+    }, { passive: true });
+    galleryStage.addEventListener('touchend', function (e) {
+        if (touchStartX === null) return;
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 40 && galleryState.photos.length > 1) {
+            showPhoto(galleryState.index + (dx < 0 ? 1 : -1));
+        }
+    });
+
     // ---------- Seneler ----------
-    function toISO(d) {
-        var m = String(d.getMonth() + 1).padStart(2, '0');
-        var day = String(d.getDate()).padStart(2, '0');
-        return d.getFullYear() + '-' + m + '-' + day;
+    // GG.AA.ÝÝÝÝ ýazmak ýa-da senenamadan saýlamak (booking-utils.js → setupDateField).
+    // Ýalňyşlyk diňe meýdança terk edilende ýa-da ugradylanda görkezilýär, ýazyp durka däl.
+    var toISO = U.toISO;
+    var formatDate = U.formatDate;
+    var addDays = U.addDays;
+    var startOfToday = U.startOfToday;
+    var parseUserDate = U.parseUserDate;
+    var setInvalid = U.setInvalid;
+
+    var checkinField = U.setupDateField(checkin, updateDates);
+    var checkoutField = U.setupDateField(checkout, updateDates);
+    var dateErrorEl = document.getElementById('hbDateError');
+
+    function getDates() {
+        return { a: parseUserDate(checkin.value), b: parseUserDate(checkout.value) };
     }
 
-    function parseISO(s) {
-        if (!s) return null;
-        var p = s.split('-');
-        return new Date(+p[0], +p[1] - 1, +p[2]);
-    }
-
-    function formatDate(s) {
-        var p = s.split('-');
-        return p[2] + '.' + p[1] + '.' + p[0];
-    }
-
-    function nightsBetween() {
-        var a = parseISO(checkin.value);
-        var b = parseISO(checkout.value);
+    function nightsBetween(a, b) {
         if (!a || !b) return 0;
         return Math.round((b - a) / 86400000);
     }
 
     function updateDates() {
-        var today = new Date();
-        checkin.min = toISO(today);
+        var today = startOfToday();
+        var dates = getDates();
+        var a = dates.a;
+        var b = dates.b;
 
-        var inDate = parseISO(checkin.value);
-        if (inDate) {
-            var next = new Date(inDate);
-            next.setDate(next.getDate() + 1);
-            checkout.min = toISO(next);
+        // Senenamany ýazylan sene bilen deňle we geçen günleri ýap
+        checkinField.native.value = a ? toISO(a) : '';
+        checkoutField.native.value = b ? toISO(b) : '';
+        checkinField.native.min = toISO(today);
+        checkoutField.native.min = toISO(addDays(a && a >= today ? a : today, 1));
+
+        var inErr = '';
+        if (checkin.value.trim() && !a) inErr = 'Check-in: enter the date as DD.MM.YYYY.';
+        else if (a && a < today) inErr = 'Check-in date cannot be in the past.';
+
+        var outErr = '';
+        if (checkout.value.trim() && !b) outErr = 'Check-out: enter the date as DD.MM.YYYY.';
+        else if (b && a && b <= a) outErr = 'Check-out must be after check-in.';
+        else if (b && !a && b <= today) outErr = 'Check-out must be after today.';
+
+        checkin.setCustomValidity(inErr);
+        checkout.setCustomValidity(outErr);
+
+        var showIn = inErr && checkinField.committed;
+        var showOut = outErr && checkoutField.committed;
+        setInvalid(checkin, showIn);
+        setInvalid(checkout, showOut);
+        if (showIn || showOut) {
+            dateErrorEl.textContent = showIn ? inErr : outErr;
+            dateErrorEl.hidden = false;
         } else {
-            var tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            checkout.min = toISO(tomorrow);
+            dateErrorEl.hidden = true;
         }
 
-        var n = nightsBetween();
-        if (checkin.value && checkout.value && n <= 0) {
-            checkout.setCustomValidity('Check-out must be after check-in.');
-        } else {
-            checkout.setCustomValidity('');
-        }
-
-        if (n > 0) {
+        var n = nightsBetween(a, b);
+        if (n > 0 && !inErr && !outErr) {
             nightsEl.textContent = n + (n === 1 ? ' night' : ' nights');
             nightsEl.hidden = false;
         } else {
@@ -175,35 +329,9 @@
         }
     }
 
-    checkin.addEventListener('change', function () {
-        // Çykyş senesi giriş senesinden öň bolsa, ony arassala
-        if (checkout.value && nightsBetween() <= 0) checkout.value = '';
-        updateDates();
-    });
-    checkout.addEventListener('change', updateDates);
-
     // ---------- Sanaýjylar (Adults / Children) ----------
     form.querySelectorAll('.hb-stepper').forEach(function (stepper) {
-        var min = +stepper.dataset.min;
-        var max = +stepper.dataset.max;
-        var out = stepper.querySelector('.hb-step-value');
-        var dec = stepper.querySelector('[data-step="-1"]');
-        var inc = stepper.querySelector('[data-step="1"]');
-
-        function sync() {
-            var v = +out.textContent;
-            dec.disabled = v <= min;
-            inc.disabled = v >= max;
-        }
-
-        stepper.addEventListener('click', function (e) {
-            var btn = e.target.closest('.hb-step');
-            if (!btn) return;
-            var v = +out.textContent + +btn.dataset.step;
-            out.textContent = Math.min(max, Math.max(min, v));
-            sync();
-        });
-        sync();
+        U.setupStepper(stepper);
     });
 
     // ---------- Aç / ýap ----------
@@ -238,14 +366,27 @@
     });
 
     document.addEventListener('keydown', function (e) {
+        // Galereýa açyk bolsa düwmeler şoňa degişli: Esc diňe galereýany ýapýar
+        if (isGalleryOpen()) {
+            if (e.key === 'Escape') closeGallery();
+            else if (e.key === 'ArrowLeft') showPhoto(galleryState.index - 1);
+            else if (e.key === 'ArrowRight') showPhoto(galleryState.index + 1);
+            return;
+        }
         if (e.key === 'Escape' && !overlay.hidden) closeModal();
     });
 
     // ---------- Ugrat (WhatsApp) ----------
     form.addEventListener('submit', function (e) {
         e.preventDefault();
+        checkinField.committed = true;
+        checkoutField.committed = true;
         updateDates();
         if (!form.reportValidity()) return;
+
+        var dates = getDates();
+        checkin.value = formatDate(dates.a);
+        checkout.value = formatDate(dates.b);
 
         var city = form.querySelector('input[name="city"]:checked');
         var hotel = form.querySelector('input[name="hotel"]:checked');
@@ -254,7 +395,7 @@
 
         function val(id) { return document.getElementById(id).value.trim(); }
 
-        var n = nightsBetween();
+        var n = nightsBetween(dates.a, dates.b);
         var adults = document.getElementById('hbAdults').textContent;
         var children = document.getElementById('hbChildren').textContent;
         var wishes = val('hbWishes');
@@ -262,10 +403,10 @@
         var lines = [
             '*Hotel Booking Request*',
             '',
-            'City: ' + (city ? city.value : ''),
+            'City: ' + (city ? city.value : 'Not specified'),
             'Hotel: ' + hotelText,
-            'Check-in: ' + formatDate(checkin.value),
-            'Check-out: ' + formatDate(checkout.value) + ' (' + n + (n === 1 ? ' night' : ' nights') + ')',
+            'Check-in: ' + checkin.value,
+            'Check-out: ' + checkout.value + ' (' + n + (n === 1 ? ' night' : ' nights') + ')',
             'Guests: ' + adults + (adults === '1' ? ' adult' : ' adults') + ', ' +
                 children + (children === '1' ? ' child' : ' children'),
             'Rooms: ' + val('hbRooms') + ' × ' + val('hbRoomType'),
@@ -276,14 +417,7 @@
         ];
         if (wishes) lines.push('Wishes: ' + wishes);
 
-        var url = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(lines.join('\n'));
-        var win = window.open(url, '_blank');
-        if (win) {
-            win.opener = null;
-        } else {
-            // Popup bloklanan bolsa, şol sahypada aç
-            window.location.href = url;
-        }
+        U.openWhatsApp(lines);
     });
 
     renderCities();
